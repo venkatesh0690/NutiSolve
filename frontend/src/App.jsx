@@ -27,12 +27,18 @@ export default function App() {
   };
 
   const handleAuthSuccess = (user) => {
+    try {
+      localStorage.removeItem('nutrisolve_saved_diet_plan');
+    } catch (e) {}
     setCurrentUser(user);
     triggerRefresh();
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('nutrisolve_user');
+    try {
+      localStorage.removeItem('nutrisolve_user');
+      localStorage.removeItem('nutrisolve_saved_diet_plan');
+    } catch (e) {}
     setCurrentUser(null);
     triggerRefresh();
   };

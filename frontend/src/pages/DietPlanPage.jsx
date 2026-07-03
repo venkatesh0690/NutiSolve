@@ -108,6 +108,25 @@ export default function DietPlanPage({ onPlanSubmit, currentUser }) {
                 family_history: m.family_history || ''
               });
             }
+          } else {
+            setDietPlan(null);
+            try {
+              localStorage.removeItem('nutrisolve_saved_diet_plan');
+            } catch (e) {}
+            setFormData({
+              weight_kg: '',
+              height_cm: '',
+              body_fat_pct: '',
+              hba1c_pct: '',
+              fasting_glucose_mg_dl: '',
+              cholesterol_ldl_mg_dl: '',
+              cholesterol_hdl_mg_dl: '',
+              vitamin_d_ng_ml: '',
+              steps_per_day: '5000',
+              activity_level: 'sedentary',
+              active_issues: '',
+              family_history: ''
+            });
           }
         }
       } catch (err) {
