@@ -78,11 +78,18 @@ def get_current_user(
             
     raise HTTPException(status_code=401, detail="Authentication required. Please log in or sign up.")
 
+# In-memory OTP storage: email -> {"otp": str, "expires_at": float}
+PENDING_OTPS = {}
+
 # Pydantic Schemas
+class UserSendOtp(BaseModel):
+    email: str
+
 class UserSignup(BaseModel):
     name: str
     email: str
     password: str
+    otp: str
 
 class UserLogin(BaseModel):
     email: str
@@ -145,18 +152,72 @@ def claim_orphaned_data(target_user_id: int, db: Session):
     except Exception as e:
         db.rollback()
 
+import re
+import random
+import time
+
+def is_valid_email(email: str) -> bool:
+    regex = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
+    return bool(re.match(regex, email))
+
 # ─── Auth Endpoints ───
+@app.post("/api/auth/send-otp")
+def send_otp(data: UserSendOtp, request: Request, db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else "unknown"
+    check_rate_limit(client_ip)
+
+    email_clean = data.email.strip().lower()
+    if not is_valid_email(email_clean):
+        raise HTTPException(status_code=400, detail="Invalid email format. Please enter a valid email address.")
+
+    existing = db.query(User).filter(User.email == email_clean).first()
+    if existing:
+        raise HTTPException(status_code=400, detail="An account with this email already exists")
+
+    # Generate 6-digit numeric OTP
+    otp = f"{random.randint(100000, 999999)}"
+    PENDING_OTPS[email_clean] = {
+        "otp": otp,
+        "expires_at": time.time() + 600  # 10 minutes
+    }
+
+    # Output verification code to console logs
+    print(f"\n[OTP SERVICE] >>> Verification Code for {email_clean}: {otp} <<<\n", flush=True)
+
+    return {
+        "success": True,
+        "message": "Verification code generated successfully.",
+        "dev_otp": otp  # Returned for developer convenience in local testing
+    }
+
 @app.post("/api/auth/signup")
 def signup(data: UserSignup, request: Request, db: Session = Depends(get_db)):
     client_ip = request.client.host if request.client else "unknown"
     check_rate_limit(client_ip)
 
     email_clean = data.email.strip().lower()
+    if not is_valid_email(email_clean):
+        raise HTTPException(status_code=400, detail="Invalid email format. Please enter a valid email address.")
+
     if not email_clean or not data.password.strip():
         raise HTTPException(status_code=400, detail="Email and password are required")
         
     if len(data.password.strip()) < 6:
         raise HTTPException(status_code=400, detail="Password must be at least 6 characters long")
+
+    # OTP verification
+    otp_record = PENDING_OTPS.get(email_clean)
+    if not otp_record:
+        raise HTTPException(status_code=400, detail="Please request a verification code first.")
+    
+    if time.time() > otp_record["expires_at"]:
+        raise HTTPException(status_code=400, detail="Verification code has expired. Please request a new one.")
+        
+    if data.otp.strip() != otp_record["otp"]:
+        raise HTTPException(status_code=400, detail="Invalid verification code. Please check and try again.")
+
+    # Remove verified record
+    PENDING_OTPS.pop(email_clean, None)
 
     existing = db.query(User).filter(User.email == email_clean).first()
     if existing:
@@ -177,7 +238,7 @@ def signup(data: UserSignup, request: Request, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
     
-    claim_orphaned_data(user.id, db)
+    # We do NOT call claim_orphaned_data so the new user gets a completely clean slate with zero inherited diet plans/logs!
 
     return {
         "success": True,
@@ -200,7 +261,7 @@ def login(data: UserLogin, request: Request, db: Session = Depends(get_db)):
     if not user or not verify_password(data.password.strip(), user.password_hash):
         raise HTTPException(status_code=400, detail="Invalid email or password")
         
-    claim_orphaned_data(user.id, db)
+    # We do NOT call claim_orphaned_data on login so user data remains fully sandboxed and segregated!
 
     return {
         "success": True,

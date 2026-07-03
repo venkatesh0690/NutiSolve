@@ -4,10 +4,14 @@ import { API_BASE } from '../config';
 
 export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
   const [isLogin, setIsLogin] = useState(true);
+  const [showOtpInput, setShowOtpInput] = useState(false);
+  const [otpSentMsg, setOtpSentMsg] = useState('');
+  const [devOtp, setDevOtp] = useState('');
   const [formData, setFormData] = useState({
     name: '',
     email: '',
-    password: ''
+    password: '',
+    otp: ''
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -18,15 +22,63 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
+  const handleTabSwitch = (loginMode) => {
+    setIsLogin(loginMode);
+    setShowOtpInput(false);
+    setOtpSentMsg('');
+    setDevOtp('');
+    setError('');
+    setFormData({
+      name: '',
+      email: '',
+      password: '',
+      otp: ''
+    });
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
 
+    // Frontend email validation check
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email.trim())) {
+      setError('Please enter a valid email address format (e.g. you@example.com).');
+      setLoading(false);
+      return;
+    }
+
+    // Step 1: Send OTP code if signing up and OTP not shown yet
+    if (!isLogin && !showOtpInput) {
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/send-otp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: formData.email })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || 'Failed to send verification code.');
+        }
+        setShowOtpInput(true);
+        setOtpSentMsg('A verification code was generated successfully.');
+        if (data.dev_otp) {
+          setDevOtp(data.dev_otp);
+        }
+      } catch (err) {
+        setError(err.message || 'Error requesting verification code.');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    // Step 2: Proceed with Login or Signup submission
     const endpoint = isLogin ? `${API_BASE}/api/auth/login` : `${API_BASE}/api/auth/signup`;
     const payload = isLogin 
       ? { email: formData.email, password: formData.password }
-      : { name: formData.name, email: formData.email, password: formData.password };
+      : { name: formData.name, email: formData.email, password: formData.password, otp: formData.otp };
 
     try {
       const res = await fetch(endpoint, {
@@ -83,7 +135,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
         <div className="flex bg-slate-900/80 p-1 rounded-xl border border-dark-border mb-6 relative z-10">
           <button
             type="button"
-            onClick={() => { setIsLogin(true); setError(''); }}
+            onClick={() => handleTabSwitch(true)}
             className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
               isLogin ? 'bg-brand-primary text-black shadow-md' : 'text-slate-400 hover:text-white'
             }`}
@@ -92,7 +144,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
           </button>
           <button
             type="button"
-            onClick={() => { setIsLogin(false); setError(''); }}
+            onClick={() => handleTabSwitch(false)}
             className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all ${
               !isLogin ? 'bg-brand-primary text-black shadow-md' : 'text-slate-400 hover:text-white'
             }`}
@@ -112,10 +164,11 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
                   type="text"
                   name="name"
                   required
+                  disabled={showOtpInput}
                   value={formData.name}
                   onChange={handleChange}
                   placeholder="John Doe"
-                  className="w-full bg-slate-900 border border-dark-border rounded-xl pl-10 pr-4 py-2.5 text-xs text-white focus:outline-none focus:border-brand-primary transition"
+                  className="w-full bg-slate-900 border border-dark-border rounded-xl pl-10 pr-4 py-2.5 text-xs text-white focus:outline-none focus:border-brand-primary transition disabled:opacity-60"
                 />
               </div>
             </div>
@@ -129,10 +182,11 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
                 type="email"
                 name="email"
                 required
+                disabled={!isLogin && showOtpInput}
                 value={formData.email}
                 onChange={handleChange}
                 placeholder="you@example.com"
-                className="w-full bg-slate-900 border border-dark-border rounded-xl pl-10 pr-4 py-2.5 text-xs text-white focus:outline-none focus:border-brand-primary transition"
+                className="w-full bg-slate-900 border border-dark-border rounded-xl pl-10 pr-4 py-2.5 text-xs text-white focus:outline-none focus:border-brand-primary transition disabled:opacity-60"
               />
             </div>
           </div>
@@ -145,13 +199,44 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
                 type="password"
                 name="password"
                 required
+                disabled={!isLogin && showOtpInput}
                 value={formData.password}
                 onChange={handleChange}
                 placeholder="••••••••"
-                className="w-full bg-slate-900 border border-dark-border rounded-xl pl-10 pr-4 py-2.5 text-xs text-white focus:outline-none focus:border-brand-primary transition"
+                className="w-full bg-slate-900 border border-dark-border rounded-xl pl-10 pr-4 py-2.5 text-xs text-white focus:outline-none focus:border-brand-primary transition disabled:opacity-60"
               />
             </div>
           </div>
+
+          {!isLogin && showOtpInput && (
+            <div className="animate-fadeIn">
+              <label className="block text-[11px] font-bold text-teal-400 uppercase tracking-wider mb-1.5">Verification Code (OTP)</label>
+              <div className="relative">
+                <Shield className="absolute left-3.5 top-3 h-4 w-4 text-teal-400" />
+                <input
+                  type="text"
+                  name="otp"
+                  required
+                  value={formData.otp}
+                  onChange={handleChange}
+                  placeholder="Enter 6-digit code"
+                  className="w-full bg-slate-900 border border-teal-500/30 rounded-xl pl-10 pr-4 py-2.5 text-xs text-white focus:outline-none focus:border-brand-primary transition"
+                />
+              </div>
+            </div>
+          )}
+
+          {otpSentMsg && (
+            <div className="rounded-xl bg-teal-500/10 border border-teal-500/20 p-3 text-xs text-teal-400">
+              {otpSentMsg}
+            </div>
+          )}
+
+          {devOtp && (
+            <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/20 p-3 text-xs text-emerald-400 font-medium">
+              🔑 Local Dev Helper: Your Verification Code is <strong className="text-white select-all bg-slate-900 px-1.5 py-0.5 rounded">{devOtp}</strong>
+            </div>
+          )}
 
           {error && (
             <div className="flex items-center gap-2 rounded-xl bg-rose-500/10 border border-rose-500/20 p-3 text-xs text-rose-400">
@@ -163,7 +248,7 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-brand-primary hover:bg-emerald-400 text-black font-bold py-3 px-4 rounded-xl shadow-lg shadow-brand-primary/20 hover:shadow-brand-primary/30 transition duration-300 disabled:opacity-50 flex items-center justify-center gap-2 text-xs"
+            className="w-full bg-brand-primary hover:bg-emerald-400 text-black font-bold py-3 px-4 rounded-xl shadow-lg shadow-brand-primary/20 hover:shadow-brand-primary/30 transition duration-300 disabled:opacity-50 flex items-center justify-center gap-2 text-xs cursor-pointer"
           >
             {loading ? (
               <>
@@ -174,9 +259,13 @@ export default function AuthModal({ isOpen, onClose, onAuthSuccess }) {
               <>
                 <LogIn className="h-4 w-4" /> Sign In
               </>
+            ) : showOtpInput ? (
+              <>
+                <UserPlus className="h-4 w-4" /> Verify &amp; Create Account
+              </>
             ) : (
               <>
-                <UserPlus className="h-4 w-4" /> Create Account
+                <Mail className="h-4 w-4" /> Request Verification Code
               </>
             )}
           </button>
