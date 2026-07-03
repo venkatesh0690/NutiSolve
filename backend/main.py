@@ -76,24 +76,7 @@ def get_current_user(
         if user:
             return user
             
-    # Fallback to default demo user for guest compatibility
-    user = db.query(User).first()
-    if not user:
-        user = User(
-            name="Aravind",
-            email="aravind@example.com",
-            password_hash="",
-            age=28,
-            height_cm=175.0,
-            weight_kg=72.0,
-            sex="Male",
-            target_calories=2100,
-            star_target=100
-        )
-        db.add(user)
-        db.commit()
-        db.refresh(user)
-    return user
+    raise HTTPException(status_code=401, detail="Authentication required. Please log in or sign up.")
 
 # Pydantic Schemas
 class UserSignup(BaseModel):

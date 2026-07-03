@@ -11,15 +11,20 @@ export default function Header({ currentTab, setCurrentTab, refreshTrigger, curr
   const [loading, setLoading] = useState(false);
 
   const fetchMetrics = async () => {
+    if (!currentUser || !currentUser.id) {
+      setMetrics({
+        daily_healthy_pct: 0,
+        weekly_healthy_pct: 0,
+        today_calories: 0
+      });
+      return;
+    }
     setLoading(true);
     try {
       const d = new Date();
       const localDateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       const ts = Date.now();
-      const headers = {};
-      if (currentUser && currentUser.id) {
-        headers['X-User-ID'] = String(currentUser.id);
-      }
+      const headers = { 'X-User-ID': String(currentUser.id) };
       const res = await fetch(`${API_BASE}/api/analytics?local_date=${localDateStr}&_t=${ts}`, { headers });
       if (res.ok) {
         const data = await res.json();

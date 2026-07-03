@@ -38,6 +38,56 @@ export default function App() {
   };
 
   const renderContent = () => {
+    if (!currentUser) {
+      return (
+        <div className="mx-auto max-w-3xl py-12 px-4 text-center">
+          <div className="glass-panel border border-teal-500/20 rounded-3xl p-8 sm:p-12 shadow-2xl relative overflow-hidden">
+            <div className="absolute top-0 right-0 -mr-16 -mt-16 h-72 w-72 rounded-full bg-teal-500/10 blur-3xl pointer-events-none" />
+            <div className="absolute bottom-0 left-0 -ml-16 -mb-16 h-72 w-72 rounded-full bg-cyan-500/10 blur-3xl pointer-events-none" />
+            
+            <span className="inline-flex items-center gap-2 rounded-full bg-teal-500/10 px-4 py-1.5 text-xs font-black text-teal-400 border border-teal-500/20 mb-6 shadow-sm">
+              🔑 Access Restricted
+            </span>
+            
+            <h2 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight mb-4">
+              <span className="bg-gradient-to-r from-teal-300 via-cyan-400 to-emerald-400 bg-clip-text text-transparent">
+                Unlock Your Nutrition Blueprint
+              </span>
+            </h2>
+            
+            <p className="text-slate-300 text-sm sm:text-base font-medium max-w-xl mx-auto mb-8 leading-relaxed">
+              NutriSolve tracks and designs clinical diet plans tailored specifically to your biological markers. Please log in or create an account to get started.
+            </p>
+            
+            <div className="grid gap-4 sm:grid-cols-3 text-left mb-8 max-w-2xl mx-auto">
+              <div className="bg-slate-900/60 p-4 rounded-2xl border border-white/5 shadow-md">
+                <span className="text-xl">🥗</span>
+                <h4 className="text-xs font-bold text-white mt-1.5">AI Clinical Matrix</h4>
+                <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">Tailored diet plans aligned to your metabolic &amp; physiological markers.</p>
+              </div>
+              <div className="bg-slate-900/60 p-4 rounded-2xl border border-white/5 shadow-md">
+                <span className="text-xl">📊</span>
+                <h4 className="text-xs font-bold text-white mt-1.5">Verify Food Logs</h4>
+                <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">Verify calories and macros instantly using our verified database.</p>
+              </div>
+              <div className="bg-slate-900/60 p-4 rounded-2xl border border-white/5 shadow-md">
+                <span className="text-xl">⭐</span>
+                <h4 className="text-xs font-bold text-white mt-1.5">Earn Achievements</h4>
+                <p className="text-[10px] text-slate-400 mt-1 leading-relaxed">Track compliance, hit your daily targets, and earn weekly stars.</p>
+              </div>
+            </div>
+            
+            <button
+              onClick={() => setIsAuthOpen(true)}
+              className="px-8 py-3.5 bg-gradient-to-r from-teal-400 via-cyan-400 to-emerald-400 hover:from-teal-300 hover:to-emerald-300 text-black font-black rounded-2xl shadow-lg shadow-teal-500/20 hover:shadow-teal-500/30 transition duration-300 transform hover:-translate-y-0.5 cursor-pointer text-sm"
+            >
+              Sign In or Sign Up Now
+            </button>
+          </div>
+        </div>
+      );
+    }
+
     switch (currentTab) {
       case 'diet-plan':
         return <DietPlanPage onPlanSubmit={triggerRefresh} currentUser={currentUser} />;
